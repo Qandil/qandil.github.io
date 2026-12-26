@@ -1,5 +1,5 @@
 /*! Copyright (c) 2026 Issa Qandil. All rights reserved. https://issaqandil.com */
-(() => {
+(function boot(back, tries) {
 const Q = new URLSearchParams(location.search), fixed = Q.get('p'), FX = +Q.get('fx'), LOOK = Q.get('look') && Q.get('look').split(',').map(Number), still = matchMedia('(prefers-reduced-motion: reduce)');
 const { sin, cos, abs, min, max, floor, hypot, PI: P } = Math, pow4 = f => Math.pow(4*f*(1-f),.7), pow3 = x => x*x*x, cl = (x, a = 0, b = 1) => max(a, min(b, x)), mix = (a, b, t) => a+(b-a)*t;
 const ss = (a, b, x) => { x = cl((x-a)/(b-a)); return x*x*(3-2*x); }, ez = x => { x = cl(x); return x*x*x*(x*(x*6-15)+10); };
@@ -7,9 +7,14 @@ let sd = 23; const R = () => (sd = sd*16807%2147483647)/2147483647, G = () => (R
 if (!/(^|\.)issaqandil\.com$|^qandil\.github\.io$|^localhost$|^[\d.]+$|\.local$|^issaqandil-com\.translate\.goog$|^$/.test(location.hostname)) { const a = document.createElement('a'); a.href = 'https://issaqandil.com/'; a.textContent = 'Original work by Issa Qandil, issaqandil.com'; a.style.cssText = 'position:fixed;right:1rem;top:1rem;z-index:9;padding:.6rem .9rem;background:#e8b769;color:#15110a;font-size:1rem;border-radius:3px'; document.body.append(a); }
 const c = document.querySelector('canvas'), g = c.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 if (!g) { document.body.classList.add('flat','on'); return; }
-c.addEventListener('webglcontextlost', () => document.body.classList.add('flat'));
+// when the device takes the graphics away the photo stands in; when it gives them back the model starts again at the same place
+const off = new AbortController(), on8 = (el, n, f, o) => el.addEventListener(n, f, { ...o, signal: off.signal }), addEventListener = (n, f, o) => on8(window, n, f, o); let dead = false;
+on8(c, 'webglcontextlost', e => { e.preventDefault(); stop(); plate.classList.remove('see'); document.body.classList.add('flat'); });
+on8(c, 'webglcontextrestored', () => { if (tries > 3) return; dead = true; off.abort(); const n = c.cloneNode(); c.replaceWith(n); const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); boot(frac, tries+1); });
 
-const sec = document.querySelector('section'); let mx = 0, my = 0, tx = 0, ty = 0, hx = 9, hy = 9, intro = fixed != null || still.matches ? 1 : 0, t0 = 0, p = null, want = false, last = '', qd = 1, avg = 16, pt = 0, T = 0, Ta = 0, on = intro, ux = .48, uy = -.74, dT = 0, ls = intro, lp = -1e9, woke = 0;
+const sec = document.querySelector('section'); let mx = 0, my = 0, tx = 0, ty = 0, hx = 9, hy = 9, intro = fixed != null || still.matches || back != null ? 1 : 0, t0 = 0, p = null, want = false, last = '', qd = 1, avg = 16, pt = 0, T = 0, Ta = 0, on = intro, ux = .48, uy = -.74, dT = 0, ls = intro, lp = -1e9, woke = 0;
+// the place in the story, kept when the page changes size: a turned phone, a dragged window
+let frac = back || 0, tall = back != null ? -1 : 0, hold = 0;
 // the hand: what it points at, what it turns, where it taps
 const hv = new Float32Array(21), tip = [9,9], hd = [0,0], spin = [0,0,0,0], taps3 = [[0,0,9],[0,0,9],[0,0,9]], tapU = new Float32Array(12); let draw2 = false, hot = -1, over = false, touch = false, grab = null, turned = false, dh = 0, fan = 0, beat = 0, act = 0, busy = false, onPlate = false, cur = '';
 const ringAt = (x, y) => { let v = 0; for (let i = 0; i < 12; i += 4) if (tapU[i+3] > 0) { const d = (hypot(x-tapU[i],y-tapU[i+1])-tapU[i+2])*8; if (d*d < 9) v += tapU[i+3]*Math.exp(-d*d); } return v; };
@@ -268,7 +273,7 @@ function finish(W, H, k, fo) { g.bindFramebuffer(g.READ_FRAMEBUFFER,tg.ms); g.bi
   g.useProgram(pU.p); g.enable(g.BLEND); g.blendFunc(g.ONE,g.ONE); for (let i = LV; i > 1; i--) go(pU,tg.t[i],tg.t[i-1]); g.disable(g.BLEND);
   g.useProgram(pC.p); g.uniform1f(pC.u('k'),k); g.uniform1f(pC.u('nf'),1-nt); g.uniform1f(pC.u('nw'),W < H ? 1-fit2[0] : .17*gvw); g.uniform1i(pC.u('b'),1); g.uniform1i(pC.u('d'),2); g.uniform1i(pC.u('m'),3); g.uniform1f(pC.u('wd'),(W < H ? 150 : 300)*W/c.clientWidth); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D,tex); g.uniform4f(pC.u('fo'),...fo); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D,tg.t[LV+1].t); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D,tg.t[1].t); g.activeTexture(g.TEXTURE0); go(pC,tg.t[0],null); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D,null); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D,null); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D,null); g.activeTexture(g.TEXTURE0); }
 // ---------- draw ----------
-const words = [...document.querySelectorAll('.w button')], list = document.querySelector('.s'), hint = document.querySelector('.h'), spans = {}, ap = document.querySelector('.ap'), plate = document.querySelector('.t'), said = document.querySelectorAll('.fact span'); let plateOn = false, plateW = 60; let litName = -1; { const t = list.firstChild; list.replaceChild(document.createElement('div'),t); list.querySelector('br').remove(); t.textContent.split(', ').forEach((n, i, a) => { const e = document.createElement('span'); e.textContent = n.trim(); spans[NAMES.indexOf(n.trim())] = e; list.firstChild.append(e, i < a.length-1 ? ', ' : ''); }); }
+const words = [...document.querySelectorAll('.w button')], list = document.querySelector('.s'), hint = document.querySelector('.h'), spans = {}, ap = document.querySelector('.ap'), plate = document.querySelector('.t'), said = document.querySelectorAll('.fact span'); let plateOn = false, plateW = 60; let litName = -1; { const t = list.firstChild; list.replaceChild(document.createElement('div'),t); list.querySelector('br')?.remove(); t.textContent.split(', ').forEach((n, i, a) => { const e = document.createElement('span'); e.textContent = n.trim(); spans[NAMES.indexOf(n.trim())] = e; list.firstChild.append(e, i < a.length-1 ? ', ' : ''); }); }
 const parts = own => { for (let k = 0; k < 3; k++) if (cnt[k]) { g.bindVertexArray(vaos[k]); g.drawElementsInstanced(g.TRIANGLES, mesh.out[k][1], g.UNSIGNED_SHORT, mesh.out[k][0], own ? own[k] : cnt[k]); } };
 // sharpness: drop it when frames come late, give it back when they don't, and if dropping it changes nothing the screen is the limit, so keep it all
 let calm = 0, back2 = 0, hz = 16.7, ref = 16.7, was = 0, low = 0, paceN = 0, tried = 0; const pace = new Float32Array(48);
@@ -338,21 +343,22 @@ function draw(t, T, W, H) {
   // the name of what the hand is on, where the model does not already show it
   { let n = '', q = null, side = 0, vy = -100; const beside = i => { const o = A9[i], [x9,y9] = o.at; n = NAMES[i]; const foot = !named && y9 < -.7 && S0 < .5; side = !named && !foot && abs(x9) > .7 && y9 < .7 ? -Math.sign(x9) : 0; vy = side && y9 > -.7 ? -50 : foot ? 0 : -100; q = foot ? onto(x9,y9-S-.012,0) : side ? onto(x9+side*(S+.012),y9+(vy < -50 ? S : 0),.04) : onto(x9,y9,o.at[5]+(S0 > .90 ? .12 : .035)); };
     if (hot >= 0 && hot < 16 && big*A9[hot].nm < .6) beside(hot); else if (hot > 15 && hot < 20 && ld*big2 < .6) { const o = MACH[hot-16]; n = ['Integrate','Process','Transform','Modernize'][hot-16]; q = onto(o[0],o[1],.12); }
-    else if (!named && !still.matches && hot < 0 && (S0 > .145 && S0 < .330 || S0 > .945 && S0 < .972) && PT[auto1] > .55 && (fixed != null || T/1.25%1 < .84)) beside(auto1);
+    else if (!named && !still.matches && hot < 0 && S0 > .145 && S0 < .330 && PT[auto1] > .55 && (fixed != null || T/1.25%1 < .84)) beside(auto1);
     if (q) { if (plate.textContent !== n) { plate.textContent = n; plateW = plate.offsetWidth/2+10; } plate.style.transform = `translate(${cl((q[0]*.5+.5)*cw+side*(plateW-10),plateW,cw-plateW).toFixed(1)}px,${max(44,(.5-q[1]*.5)*ch-(vy < -50 ? 10 : 0)).toFixed(1)}px) translate(-50%,${vy}%)`; } if (!!q !== plateOn) { plateOn = !!q; plate.classList.toggle('see',plateOn); } }
 }
 
 // ---------- scroll ----------
-function frame(now) { want = false; const r = sec.getBoundingClientRect(), vh = innerHeight; if (r.bottom < 0 || r.top > vh || document.hidden) return;
-  const goal = fixed != null ? +fixed : cl((-r.top/(r.height-vh)-.004)/.926); if (p == null || fixed != null || still.matches) p = goal; else p += (goal-p)*(1-Math.exp(-min(50,pt ? now-pt : 16)*.007)); if (abs(goal-p) < .0004) p = goal;
-  if (!t0) { t0 = now; document.body.classList.remove('flat'); document.body.classList.add('on'); } if (intro < 1) { const k = (now-t0)/1000; intro = 1-Math.pow(1-cl(k/3.2),4); on = ss(0,1,k/2.3); if (k > 3.2) intro = on = 1; } { const d9 = min(.05,pt ? (now-pt)/1000 : .016), k = 1-Math.exp(-d9*3.7); mx += (tx-mx)*k; my += (ty-my)*k; turn(d9); } if (abs(tx-mx)+abs(ty-my) < .002) { mx = tx; my = ty; }
+function frame(now) { want = false; if (dead || g.isContextLost()) return; if (!t0) document.body.classList.remove('flat'); const r = sec.getBoundingClientRect(), vh = innerHeight, span = r.height-vh; if (r.bottom < 0 || r.top > vh || document.hidden) return; if (span < 1) { tall = -1; return; }
+  if (fixed == null) { if (tall && abs(r.height-tall) > 1) hold = now+700; tall = r.height; if (now < hold) { const y = scrollY+r.top+frac*span; if (!run && abs(scrollY-y) > 1) scrollTo(0,y); } else frac = cl(-r.top/span); }
+  const goal = fixed != null ? +fixed : cl((frac-.004)/.926); if (p == null || fixed != null || still.matches) p = goal; else p += (goal-p)*(1-Math.exp(-min(50,pt ? now-pt : 16)*.007)); if (abs(goal-p) < .0004) p = goal;
+  if (!t0) { t0 = now; document.body.classList.add('on'); } if (intro < 1) { const k = (now-t0)/1000; intro = 1-Math.pow(1-cl(k/3.2),4); on = ss(0,1,k/2.3); if (k > 3.2) intro = on = 1; } { const d9 = min(.05,pt ? (now-pt)/1000 : .016), k = 1-Math.exp(-d9*3.7); mx += (tx-mx)*k; my += (ty-my)*k; turn(d9); } if (abs(tx-mx)+abs(ty-my) < .002) { mx = tx; my = ty; }
   const play2 = fixed == null && !still.matches, live = p > (innerWidth < innerHeight || innerHeight < 480 ? .11 : .23) && play2 && now-woke < 120000, open2 = p < .12 && play2 && now-woke < 45000, dt = now-pt;
   dT = play2 ? min(.05,pt ? dt/1000 : .016) : 0; if (open2 && pt && dt < 120) { Ta += dt/1000; const byHand = over && now-lp < 5000 && max(abs(aim[0]),abs(aim[1])) < 1.2, an = -.99-max(0,Ta-4.5)*.26, gx = byHand ? aim[0] : .88*cos(an), gy = byHand ? aim[1] : .88*sin(an), k = 1-Math.pow(byHand ? .90 : .965,dt/16.7); ux += (gx-ux)*k; uy += (gy-uy)*k; ls += (ss(2.1,3,(now-t0)/1000)-ls)*(1-Math.exp(-dt*.0031)); } if (pt && dt < 120) { if (live) T += dt/1000; pacer(dt); } pt = now;
   if (sgTo && now-sgAt > 9000) sgTo = 0; if (sg !== sgTo) { sg += (sgTo-sg)*(still.matches ? 1 : 1-Math.exp(-min(50,dt)*.0021)); if (abs(sg-sgTo) < .002) sg = sgTo; }
   const dpr = min(devicePixelRatio, 2, Math.sqrt(8.2e6/max(1,c.clientWidth*c.clientHeight)))*(fixed != null ? 1 : qd), W = Math.round(c.clientWidth*dpr), H = Math.round(c.clientHeight*dpr), key = [W,H,p,live ? T : 0,open2 ? Ta : 0,intro,mx,my,sg,busy || spin[0] || spin[1] ? ++act : 0,over,hx,hy].join();
   if (key !== last) { last = key; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } draw(fixed != null ? p : warp(p), T, W, H); }
-  face2(); if (p !== goal || busy || grab || spin[0] || spin[1] || live || open2 || sg !== sgTo || sgTo || intro < 1 || mx !== tx || my !== ty) ask(); else pt = 0; }
-function ask() { if (!want) { want = true; requestAnimationFrame(frame); } }
+  face2(); if (now < hold || p !== goal || busy || grab || spin[0] || spin[1] || live || open2 || sg !== sgTo || sgTo || intro < 1 || mx !== tx || my !== ty) ask(); else pt = 0; }
+function ask() { if (!want && !dead) { want = true; requestAnimationFrame(frame); } }
 // ---------- the hand ----------
 // held, the model follows; let go, it swings back to where the story needs it
 function turn(d) { if (grab && turned) { const k = 1-Math.exp(-d*20), lim = innerWidth < innerHeight ? .34 : .50, a = lim*Math.tanh(grab.x/lim), b = grab.y > 0 ? .30*Math.tanh(grab.y/.30) : .24*Math.tanh(grab.y/.24); for (const [i, to] of [[0,a],[1,b]]) { const n = spin[i]+(to-spin[i])*k; spin[i+2] = mix(spin[i+2],(n-spin[i])/max(d,.004),.35); spin[i] = n; } }
@@ -362,19 +368,22 @@ if (!still.matches && fixed == null) {
   addEventListener('pointermove', e => { if (e.pointerType !== 'touch') { touch = false; tx = e.clientX/innerWidth*2-1; ty = e.clientY/innerHeight*2-1; if (grab && !(e.buttons&1)) letGo(); point(e.clientX,e.clientY,e.target === c); }
     if (!grab || e.pointerId !== grab.id) return; const dx = e.clientX-grab.sx, dy = e.clientY-grab.sy; if (!turned && (touch ? abs(dx) > 9 && abs(dx) > abs(dy) : hypot(dx,dy) > 5)) { turned = true; grab.sx = e.clientX; grab.sy = e.clientY; return; }
     if (turned) { const u = min(innerWidth,innerHeight*1.4); grab.x = grab.x0+dx/u*2.1; grab.y = touch ? 0 : grab.y0+dy/u*1.5; woke = performance.now(); ask(); } }, { passive: true });
-  c.addEventListener('pointerdown', e => { if (e.button || !e.isPrimary) return; touch = e.pointerType === 'touch'; turned = false; if (!touch && !onPlate) return; grab = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: spin[0], y0: spin[1], x: spin[0], y: spin[1] }; try { c.setPointerCapture(e.pointerId); } catch {} });
-  c.addEventListener('mousedown', e => e.preventDefault());
+  on8(c, 'pointerdown', e => { if (e.button || !e.isPrimary) return; touch = e.pointerType === 'touch'; turned = false; if (!touch && !onPlate) return; grab = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: spin[0], y0: spin[1], x: spin[0], y: spin[1] }; try { c.setPointerCapture(e.pointerId); } catch {} });
+  on8(c, 'mousedown', e => e.preventDefault());
   for (const n of ['pointerup','pointercancel']) addEventListener(n, e => { if (grab && e.pointerId === grab.id) letGo(); });
-  c.addEventListener('click', e => { if (turned) { turned = false; ask(); return; } point(e.clientX,e.clientY,true); draw2 = true; });
-  addEventListener('blur', () => { letGo(); away(); }); document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !grab) away(); });
+  on8(c, 'click', e => { if (turned) { turned = false; ask(); return; } point(e.clientX,e.clientY,true); draw2 = true; });
+  addEventListener('blur', () => { letGo(); away(); }); on8(document.documentElement, 'pointerleave', e => { if (e.pointerType !== 'touch' && !grab) away(); });
   for (const n of ['touchstart','touchmove']) addEventListener(n, e => { touch = true; if (grab && turned) return; const q = e.touches[0]; point(q.clientX,q.clientY,q.target === c); }, { passive: true });
   addEventListener('scroll', () => { if (!touch) over = false; }, { passive: true });
 }
 const goTo = s => { s = unwarp(s); const r = sec.getBoundingClientRect(); scrollTo({ top: scrollY+r.top+(s*.926+.004)*(r.height-innerHeight), behavior: still.matches ? 'auto' : 'smooth' }); }; let typed = '', taps = [];
 // plays the whole story; any touch, wheel or key hands the page back
 let run = 0; const verb = hint.querySelector('i'), end = () => p > .985, face2 = () => { hint.classList.toggle('go2', !!run); const s = run ? 'Pause' : end() ? 'Replay' : 'Play'; if (verb.textContent !== s) verb.textContent = s; hint.classList.toggle('mid',!!run || p > .01); }, stop = () => { run = 0; face2(); };
-hint.addEventListener('click', () => { hint.focus({ preventScroll: true, focusVisible: false }); if (run) return stop(); whl = 0; const r = sec.getBoundingClientRect(), len = (r.height-innerHeight)*.935, top = scrollY+r.top; const from = .0044; let at = end() ? from : max(from,cl(-r.top/len)), was = performance.now(), v = 0; if (at === from) scrollTo(0,top+at*len); const id = run = was;
-  const step = now => { if (run !== id) return; const dt = min(50,now-was); was = now; v = min(1,v+dt/350); at = min(1,at+dt/27200*v); scrollTo(0,top+at*len); if (at < 1) requestAnimationFrame(step); else stop(); }; requestAnimationFrame(step); face2(); });
+on8(hint, 'click', () => { hint.focus({ preventScroll: true, focusVisible: false }); if (run) return stop(); whl = 0; const from = .0044, put = at => { const r = sec.getBoundingClientRect(); frac = at*.935; scrollTo(0,scrollY+r.top+frac*(r.height-innerHeight)); }; let at = end() ? from : max(from,cl(frac/.935)), was = performance.now(), v = 0; if (at === from) put(at); const id = run = was;
+  const step = now => { if (run !== id) return; const dt = min(50,now-was); was = now; v = min(1,v+dt/350); at = min(1,at+dt/27200*v); put(at); if (at < 1) requestAnimationFrame(step); else stop(); }; requestAnimationFrame(step); face2(); });
+// a hand on the page always wins over keeping the place
+for (const n of ['touchstart','wheel','keydown']) addEventListener(n, () => { hold = 0; }, { passive: true });
+let kept = 0; addEventListener('beforeprint', () => { kept = frac; }); addEventListener('afterprint', () => { frac = kept; tall = -1; ask(); });
 // a press on the button itself is left to its own click; a swipe that starts there, the wheel and every other key are not
 let swY = 0, whl = 0, whAt = 0; const onHint = e => hint.contains(e.target);
 for (const n of ['touchstart','pointerdown']) addEventListener(n, e => { if (n === 'touchstart') swY = e.touches[0].clientY; if (run && !onHint(e)) stop(); }, { passive: true });
@@ -382,7 +391,7 @@ addEventListener('touchmove', e => { if (run && abs(e.touches[0].clientY-swY) > 
 addEventListener('wheel', e => { if (!run) return; if (e.timeStamp-whAt > 300) whl = 0; whAt = e.timeStamp; whl += (abs(e.deltaY)+abs(e.deltaX))*(e.deltaMode ? 16 : 1); if (whl > 5) stop(); }, { passive: true });
 addEventListener('keydown', e => { if (!run || ['Shift','Control','Alt','Meta'].includes(e.key)) return; const sp = e.key === ' '; if (onHint(e) && (sp || e.key === 'Enter')) return; if (sp && !e.target.closest('button,a')) { e.preventDefault(); hint.focus({ preventScroll: true, focusVisible: false }); } stop(); });
 const sign = () => { sgTo = 1; sgAt = performance.now()+1800; goTo(.655); ask(); };
-words.forEach((w, i) => w.addEventListener('click', e => { taps = taps.filter(x => e.timeStamp-x < 1600); if (i === 4) taps.push(e.timeStamp); if (taps.length > 4) { taps = []; sign(); } else goTo([.15,.285,.445,.655,.80][i]); }));
+words.forEach((w, i) => on8(w, 'click', e => { taps = taps.filter(x => e.timeStamp-x < 1600); if (i === 4) taps.push(e.timeStamp); if (taps.length > 4) { taps = []; sign(); } else goTo([.15,.285,.445,.655,.80][i]); }));
 addEventListener('keydown', e => { if (e.key.length === 1) { typed = (typed+e.key.toLowerCase()).slice(-4); let k = 0; for (const q of typed) k = k*31+q.charCodeAt(0)&0xffffff; if (k === 3242232) sign(); } });
-addEventListener('scroll', () => { woke = performance.now(); ask(); }, { passive: true }); addEventListener('resize', ask); document.addEventListener('visibilitychange', ask); ask();
-})();
+addEventListener('scroll', () => { woke = performance.now(); ask(); }, { passive: true }); addEventListener('resize', ask); on8(document, 'visibilitychange', ask); ask();
+})(null, 0);
