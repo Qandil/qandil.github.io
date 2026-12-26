@@ -1,14 +1,19 @@
 /*! Copyright (c) 2026 Issa Qandil. All rights reserved. https://issaqandil.com */
-(function boot(back, tries) {
+(() => {
+function boot(back, tries) {
 const Q = new URLSearchParams(location.search), fixed = Q.get('p'), FX = +Q.get('fx'), LOOK = Q.get('look') && Q.get('look').split(',').map(Number), still = matchMedia('(prefers-reduced-motion: reduce)');
 const { sin, cos, abs, min, max, floor, hypot, PI: P } = Math, pow4 = f => Math.pow(4*f*(1-f),.7), pow3 = x => x*x*x, cl = (x, a = 0, b = 1) => max(a, min(b, x)), mix = (a, b, t) => a+(b-a)*t;
 const ss = (a, b, x) => { x = cl((x-a)/(b-a)); return x*x*(3-2*x); }, ez = x => { x = cl(x); return x*x*x*(x*(x*6-15)+10); };
 let sd = 23; const R = () => (sd = sd*16807%2147483647)/2147483647, G = () => (R()+R()+R()+R()-2)*.7;
 if (!/(^|\.)issaqandil\.com$|^qandil\.github\.io$|^localhost$|^[\d.]+$|\.local$|^issaqandil-com\.translate\.goog$|^$/.test(location.hostname)) { const a = document.createElement('a'); a.href = 'https://issaqandil.com/'; a.textContent = 'Original work by Issa Qandil, issaqandil.com'; a.style.cssText = 'position:fixed;right:1rem;top:1rem;z-index:9;padding:.6rem .9rem;background:#e8b769;color:#15110a;font-size:1rem;border-radius:3px'; document.body.append(a); }
-const c = document.querySelector('canvas'), g = c.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-if (!g) { document.body.classList.add('flat','on'); return; }
+const c = document.querySelector('canvas'), g = c.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+// drawn by the processor instead of a graphics chip, one picture takes seconds: remote desktops, virtual machines
+const soft = g && (x => /swiftshader|llvmpipe|softpipe|basic render|software/i.test(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)))(g.getExtension('WEBGL_debug_renderer_info'));
+if (!g || soft) { document.body.classList.remove('wait'); document.body.classList.add('flat','on'); return; }
 // when the device takes the graphics away the photo stands in; when it gives them back the model starts again at the same place
-const off = new AbortController(), on8 = (el, n, f, o) => el.addEventListener(n, f, { ...o, signal: off.signal }), addEventListener = (n, f, o) => on8(window, n, f, o); let dead = false;
+const off = new AbortController(), on8 = (el, n, f, o) => el.addEventListener(n, f, { ...o, signal: off.signal }), addEventListener = (n, f, o) => on8(window, n, f, o); let dead = false, broken = false, slow = 0, slowN = 0;
+// too slow to be worth watching, or a driver that cannot draw it: the photo and the words carry the page
+const giveUp = () => { if (dead) return; stop(); dead = true; off.abort(); plate.classList.remove('see'); document.body.classList.remove('wait'); document.body.classList.add('flat','on'); const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); };
 on8(c, 'webglcontextlost', e => { e.preventDefault(); stop(); plate.classList.remove('see'); document.body.classList.add('flat'); });
 on8(c, 'webglcontextrestored', () => { if (tries > 3) return; dead = true; off.abort(); const n = c.cloneNode(); c.replaceWith(n); const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); boot(frac, tries+1); });
 
@@ -94,7 +99,7 @@ const mesh = (() => { const v = [], ix = [], out = []; const push = (c, n, m) =>
 
 // ---------- shaders ----------
 const sh = (t, s) => { const o = g.createShader(t); g.shaderSource(o, '#version 300 es\nprecision highp float;precision highp sampler2D;\n'+s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(o)); return o; };
-const prog = (v, f) => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, v)); g.attachShader(p, sh(g.FRAGMENT_SHADER, f)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) console.error(g.getProgramInfoLog(p)); const u = {}; return { p, u: n => n in u ? u[n] : (u[n] = g.getUniformLocation(p, n)) }; };
+const prog = (v, f) => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, v)); g.attachShader(p, sh(g.FRAGMENT_SHADER, f)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) { broken = true; console.error(g.getProgramInfoLog(p)); } const u = {}; return { p, u: n => n in u ? u[n] : (u[n] = g.getUniformLocation(p, n)) }; };
 const CAM = `uniform vec4 cam;uniform vec4 lens;uniform vec3 at;uniform float asp;const float DIST=4.6;
  vec4 proj(vec3 p){p-=at;float ca=cam.x,sa=cam.y;p.xy=mat2(cam.z,cam.w,-cam.w,cam.z)*p.xy;vec3 q=vec3(p.x,p.y*sa+p.z*ca,-p.y*ca+p.z*sa);float d=DIST-q.z;return vec4(q.x*lens.z/asp+lens.x*d,q.y*lens.z+lens.y*d,(15.8*d-50.4)/12.2,d);}
  vec3 eye(){vec3 e=vec3(0.,-DIST*cam.x,DIST*cam.y);e.xy=transpose(mat2(cam.z,cam.w,-cam.w,cam.z))*e.xy;return e+at;}`;
@@ -348,12 +353,12 @@ function draw(t, T, W, H) {
 }
 
 // ---------- scroll ----------
-function frame(now) { want = false; if (dead || g.isContextLost()) return; if (!t0) document.body.classList.remove('flat'); const r = sec.getBoundingClientRect(), vh = innerHeight, span = r.height-vh; if (r.bottom < 0 || r.top > vh || document.hidden) return; if (span < 1) { tall = -1; return; }
+function frame(now) { want = false; if (dead || g.isContextLost()) return; if (broken) return giveUp(); if (!t0) document.body.classList.remove('flat'); const r = sec.getBoundingClientRect(), vh = innerHeight, span = r.height-vh; if (r.bottom < 0 || r.top > vh || document.hidden) return; if (span < 1) { tall = -1; return; }
   if (fixed == null) { if (tall && abs(r.height-tall) > 1) hold = now+700; tall = r.height; if (now < hold) { const y = scrollY+r.top+frac*span; if (!run && abs(scrollY-y) > 1) scrollTo(0,y); } else frac = cl(-r.top/span); }
   const goal = fixed != null ? +fixed : cl((frac-.004)/.926); if (p == null || fixed != null || still.matches) p = goal; else p += (goal-p)*(1-Math.exp(-min(50,pt ? now-pt : 16)*.007)); if (abs(goal-p) < .0004) p = goal;
   if (!t0) { t0 = now; document.body.classList.add('on'); } if (intro < 1) { const k = (now-t0)/1000; intro = 1-Math.pow(1-cl(k/3.2),4); on = ss(0,1,k/2.3); if (k > 3.2) intro = on = 1; } { const d9 = min(.05,pt ? (now-pt)/1000 : .016), k = 1-Math.exp(-d9*3.7); mx += (tx-mx)*k; my += (ty-my)*k; turn(d9); } if (abs(tx-mx)+abs(ty-my) < .002) { mx = tx; my = ty; }
   const play2 = fixed == null && !still.matches, live = p > (innerWidth < innerHeight || innerHeight < 480 ? .11 : .23) && play2 && now-woke < 120000, open2 = p < .12 && play2 && now-woke < 45000, dt = now-pt;
-  dT = play2 ? min(.05,pt ? dt/1000 : .016) : 0; if (open2 && pt && dt < 120) { Ta += dt/1000; const byHand = over && now-lp < 5000 && max(abs(aim[0]),abs(aim[1])) < 1.2, an = -.99-max(0,Ta-4.5)*.26, gx = byHand ? aim[0] : .88*cos(an), gy = byHand ? aim[1] : .88*sin(an), k = 1-Math.pow(byHand ? .90 : .965,dt/16.7); ux += (gx-ux)*k; uy += (gy-uy)*k; ls += (ss(2.1,3,(now-t0)/1000)-ls)*(1-Math.exp(-dt*.0031)); } if (pt && dt < 120) { if (live) T += dt/1000; pacer(dt); } pt = now;
+  dT = play2 ? min(.05,pt ? dt/1000 : .016) : 0; if (open2 && pt && dt < 120) { Ta += dt/1000; const byHand = over && now-lp < 5000 && max(abs(aim[0]),abs(aim[1])) < 1.2, an = -.99-max(0,Ta-4.5)*.26, gx = byHand ? aim[0] : .88*cos(an), gy = byHand ? aim[1] : .88*sin(an), k = 1-Math.pow(byHand ? .90 : .965,dt/16.7); ux += (gx-ux)*k; uy += (gy-uy)*k; ls += (ss(2.1,3,(now-t0)/1000)-ls)*(1-Math.exp(-dt*.0031)); } if (pt && dt < 120 && live) T += dt/1000; if (pt && dt < 1000) pacer(dt); if (pt && dt > 350 && dt < 1e4) { slow += dt; slowN++; } else slow = slowN = 0; if (slowN > 1 && slow > 3000) return giveUp(); pt = now;
   if (sgTo && now-sgAt > 9000) sgTo = 0; if (sg !== sgTo) { sg += (sgTo-sg)*(still.matches ? 1 : 1-Math.exp(-min(50,dt)*.0021)); if (abs(sg-sgTo) < .002) sg = sgTo; }
   const dpr = min(devicePixelRatio, 2, Math.sqrt(8.2e6/max(1,c.clientWidth*c.clientHeight)))*(fixed != null ? 1 : qd), W = Math.round(c.clientWidth*dpr), H = Math.round(c.clientHeight*dpr), key = [W,H,p,live ? T : 0,open2 ? Ta : 0,intro,mx,my,sg,busy || spin[0] || spin[1] ? ++act : 0,over,hx,hy].join();
   if (key !== last) { last = key; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } draw(fixed != null ? p : warp(p), T, W, H); }
@@ -376,13 +381,13 @@ if (!still.matches && fixed == null) {
   for (const n of ['touchstart','touchmove']) addEventListener(n, e => { touch = true; if (grab && turned) return; const q = e.touches[0]; point(q.clientX,q.clientY,q.target === c); }, { passive: true });
   addEventListener('scroll', () => { if (!touch) over = false; }, { passive: true });
 }
-const goTo = s => { s = unwarp(s); const r = sec.getBoundingClientRect(); scrollTo({ top: scrollY+r.top+(s*.926+.004)*(r.height-innerHeight), behavior: still.matches ? 'auto' : 'smooth' }); }; let typed = '', taps = [];
+const goTo = s => { hold = 0; s = unwarp(s); const r = sec.getBoundingClientRect(); scrollTo({ top: scrollY+r.top+(s*.926+.004)*(r.height-innerHeight), behavior: still.matches ? 'auto' : 'smooth' }); }; let typed = '', taps = [];
 // plays the whole story; any touch, wheel or key hands the page back
-let run = 0; const verb = hint.querySelector('i'), end = () => p > .985, face2 = () => { hint.classList.toggle('go2', !!run); const s = run ? 'Pause' : end() ? 'Replay' : 'Play'; if (verb.textContent !== s) verb.textContent = s; hint.classList.toggle('mid',!!run || p > .01); }, stop = () => { run = 0; face2(); };
+let run = 0, spoke = 'Play'; const verb = hint.querySelector('i'), end = () => p > .985, face2 = () => { hint.classList.toggle('go2', !!run); const s = run ? 'Pause' : end() ? 'Replay' : 'Play'; if (spoke !== s) verb.textContent = spoke = s; hint.classList.toggle('mid',!!run || p > .01); }, stop = () => { run = 0; face2(); };
 on8(hint, 'click', () => { hint.focus({ preventScroll: true, focusVisible: false }); if (run) return stop(); whl = 0; const from = .0044, put = at => { const r = sec.getBoundingClientRect(); frac = at*.935; scrollTo(0,scrollY+r.top+frac*(r.height-innerHeight)); }; let at = end() ? from : max(from,cl(frac/.935)), was = performance.now(), v = 0; if (at === from) put(at); const id = run = was;
-  const step = now => { if (run !== id) return; const dt = min(50,now-was); was = now; v = min(1,v+dt/350); at = min(1,at+dt/27200*v); put(at); if (at < 1) requestAnimationFrame(step); else stop(); }; requestAnimationFrame(step); face2(); });
+  const step = now => { if (run !== id) return; if (still.matches) return stop(); const dt = min(50,now-was); was = now; v = min(1,v+dt/350); at = min(1,at+dt/27200*v); put(at); if (at < 1) requestAnimationFrame(step); else stop(); }; requestAnimationFrame(step); face2(); });
 // a hand on the page always wins over keeping the place
-for (const n of ['touchstart','wheel','keydown']) addEventListener(n, () => { hold = 0; }, { passive: true });
+for (const n of ['touchstart','touchmove','pointerdown','wheel','keydown']) addEventListener(n, () => { hold = 0; }, { passive: true });
 let kept = 0; addEventListener('beforeprint', () => { kept = frac; }); addEventListener('afterprint', () => { frac = kept; tall = -1; ask(); });
 // a press on the button itself is left to its own click; a swipe that starts there, the wheel and every other key are not
 let swY = 0, whl = 0, whAt = 0; const onHint = e => hint.contains(e.target);
@@ -393,5 +398,8 @@ addEventListener('keydown', e => { if (!run || ['Shift','Control','Alt','Meta'].
 const sign = () => { sgTo = 1; sgAt = performance.now()+1800; goTo(.655); ask(); };
 words.forEach((w, i) => on8(w, 'click', e => { taps = taps.filter(x => e.timeStamp-x < 1600); if (i === 4) taps.push(e.timeStamp); if (taps.length > 4) { taps = []; sign(); } else goTo([.15,.285,.445,.655,.80][i]); }));
 addEventListener('keydown', e => { if (e.key.length === 1) { typed = (typed+e.key.toLowerCase()).slice(-4); let k = 0; for (const q of typed) k = k*31+q.charCodeAt(0)&0xffffff; if (k === 3242232) sign(); } });
-addEventListener('scroll', () => { woke = performance.now(); ask(); }, { passive: true }); addEventListener('resize', ask); on8(document, 'visibilitychange', ask); ask();
-})(null, 0);
+addEventListener('scroll', () => { woke = performance.now(); ask(); }, { passive: true }); addEventListener('resize', ask); on8(document, 'visibilitychange', () => { pt = 0; ask(); }); ask();
+}
+// the words are painted first, then the graphics start
+requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(boot, 0, null, 0)));
+})();
