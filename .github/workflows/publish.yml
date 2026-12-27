@@ -1,0 +1,42 @@
+# Delivers the website. The source is fetched for the delivery only and is never stored in this project.
+name: Publish
+run-name: Publish
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: Version to deliver, required: true, type: string }
+permissions: {}
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write, actions: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - name: Fetch
+        env:
+          KEY: ${{ secrets.SOURCE_KEY }}
+          SOURCE: ${{ secrets.SOURCE }}
+          WANT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          umask 077; k="$RUNNER_TEMP/k"; trap 'rm -rf "$k" "$k.hosts"' EXIT
+          printf '%s\n' "$KEY" > "$k"
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$k.hosts"
+          GIT_SSH_COMMAND="ssh -i $k -o IdentitiesOnly=yes -o UserKnownHostsFile=$k.hosts -o StrictHostKeyChecking=yes" \
+            git clone -q --depth 1 --branch history "git@github.com:$SOURCE.git" site
+          [ "$(git -C site rev-parse HEAD)" = "$WANT" ] || { echo "Not the version asked for"; exit 1; }
+          rm -rf site/.git site/CNAME; chmod -R u=rwX,go=rX site
+          test -s site/index.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: site, retention-days: 1 }
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Remove the temporary package
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done
